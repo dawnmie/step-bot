@@ -22,7 +22,7 @@ export {
 } from './agents'
 export { COMPANION_KEY, STEP_BOT_MODEL, conversationName, stepBotConfig } from './config'
 export { SPAWN_PREFIX, buildSpawnMessage, parseSpawnMessage, type SpawnRequest } from './spawn'
-export { loadHistory, followAgent } from './events'
+export { loadEventsAfter, loadHistory, followAgent } from './events'
 export { listOpenInteractions, resolveInteraction, type PendingInteraction } from './interactions'
 export {
   applyTimelineFrame,

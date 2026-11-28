@@ -9,6 +9,7 @@ import {
   emptyTimeline,
   followAgent,
   getAgentSummary,
+  loadEventsAfter,
   lastSequence,
   launchConversation,
   listConversations,
@@ -96,6 +97,11 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
   const [sending, setSending] = useState(false)
   const [inviting, setInviting] = useState<string | null>(null)
   const inviteAbort = useRef<AbortController | null>(null)
+  const timelineRef = useRef(timeline)
+
+  useEffect(() => {
+    timelineRef.current = timeline
+  }, [timeline])
 
   useEffect(() => {
     rosterRef.current = roster
@@ -247,13 +253,33 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
         const history = await loadHistory(client, scope, agentId)
         if (cancelled) return
         loaded = true
+        timelineRef.current = history
         setTimeline(history)
         setHistoryLoading(false)
         refreshInteractions()
+        const pullNewEvents = async () => {
+          if (cancelled) return
+          const frames = await loadEventsAfter(client, scope, agentId, lastSequence(timelineRef.current))
+          if (cancelled || frames.length === 0) return
+          setTimeline((prev) => {
+            let next = prev
+            for (const frame of frames) next = applyTimelineFrame(next, frame)
+            timelineRef.current = next
+            return next
+          })
+        }
+        const eventPoll = window.setInterval(() => {
+          void pullNewEvents().catch(() => undefined)
+        }, 800)
+        ac.signal.addEventListener('abort', () => window.clearInterval(eventPoll))
         await followAgent(client, scope, agentId, lastSequence(history), ac.signal, {
           onFrame: (frame) => {
             if (cancelled) return
-            setTimeline((prev) => applyTimelineFrame(prev, frame))
+            setTimeline((prev) => {
+              const next = applyTimelineFrame(prev, frame)
+              timelineRef.current = next
+              return next
+            })
             if (frame.tool_call_id && frame.interaction_update) refreshInteractions()
           },
           onConnection: (state) => {

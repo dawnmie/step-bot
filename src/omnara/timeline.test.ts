@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { lastSequence, reduceTimeline } from './timeline'
+import { applyTimelineFrame, lastSequence, reduceTimeline } from './timeline'
 
 describe('timeline', () => {
   it('keeps a user message and replaces streamed text with the final reply', () => {
@@ -69,6 +69,27 @@ describe('timeline', () => {
     })
     expect(twice.items).toHaveLength(once.items.length)
     expect(lastSequence(twice)).toBe(5)
+  })
+
+  it('appends a later assistant reply without duplicating the earlier message', () => {
+    const history = reduceTimeline([
+      {
+        event_kind: 'agent_input',
+        sequence: 1,
+        input_kind: 'content',
+        content_blocks: [{ type: 'text', text: '你好' }],
+      },
+    ])
+    const withReply = applyTimelineFrame(history, {
+      event_kind: 'model_output',
+      sequence: 2,
+      model_call_context_id: 'mcc_live',
+      content_blocks: [{ type: 'text', text: '我在，接着说。' }],
+    })
+    expect(withReply.items.map((item) => (item.kind === 'message' ? item.text : item.kind))).toEqual([
+      '你好',
+      '我在，接着说。',
+    ])
   })
 
   it('records checkpoints so the stream cursor moves, without showing them', () => {

@@ -28,6 +28,29 @@ export async function loadHistory(
   return state
 }
 
+export async function loadEventsAfter(
+  client: StepBotClient,
+  scope: AgentScope,
+  agentId: string,
+  afterSequence: number,
+): Promise<Record<string, unknown>[]> {
+  const frames: Record<string, unknown>[] = []
+  let after = afterSequence
+  for (let page = 0; page < 5; page += 1) {
+    const response = await sdk.listEvents({
+      client,
+      path: { orgID: scope.orgId, projectID: scope.projectId, agentID: agentId },
+      query: { after_sequence: after, limit: 100 },
+    })
+    frames.push(...(response.data.data as unknown as Record<string, unknown>[]))
+    if (!response.data.has_more) break
+    const next = response.data.next_after_sequence
+    if (next <= after) break
+    after = next
+  }
+  return frames
+}
+
 export interface FollowHandlers {
   onFrame: (frame: Record<string, unknown>) => void
   onConnection: (state: AgentEventStreamConnectionState) => void
