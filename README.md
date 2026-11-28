@@ -40,7 +40,18 @@ npm run build
 
 托管 API `https://api.omnara.com` 对浏览器预检（`OPTIONS`）返回 `401`，响应里没有 `Access-Control-Allow-Origin`。浏览器不能直接调用它。这和官方说明一致：浏览器应用需要经过自己的后端。
 
-因此 `npm run dev` 使用 Vite 的本地代理，把 `/omnara-api` 转发到 `https://api.omnara.com/v1`。密钥仍然由浏览器附在请求上，只是先经过你自己机器上的开发服务，再到达 Omnara。这个仓库不部署、不发布。
+因此浏览器不能直接调用托管 API。开发服务和生产演示服务都把同源的 `/omnara-api` 转发到 `https://api.omnara.com/v1`。密钥由浏览器附在请求上，代理只转发给 Omnara，不写入日志，也不会放进仓库。
+
+## 演示服务
+
+给手机或其他设备用时，先构建再启动这个小服务。它提供页面，并代理 `/omnara-api`：
+
+```bash
+npm install
+npm run demo
+```
+
+默认监听 `8787` 端口。已经构建过可以直接 `npm start`。设置 `PORT` 可以换端口。这是临时演示，不是正式上线。
 
 官方包 `@omnara/sdk/browser`（0.1.54）导出的是 Omnara 控制台自己的 Cookie / 登录辅助函数，并不导出 `createOmnaraClient`。文档里的客户端、`bearerToken`、`sdk.*` 和 `openAgentEventStream` 在 `@omnara/sdk`。这一入口基于 `fetch`，可以在浏览器里打包；本应用通过上面的本地代理使用它。
 
@@ -61,4 +72,11 @@ npm run dev
 
 Create a personal token at [https://app.omnara.com](https://app.omnara.com): account menu at the bottom of the sidebar → Personal tokens → New token. Paste it into the app. It stays in `localStorage` and is never committed.
 
-The hosted API does not allow browser CORS, so the dev server proxies `/omnara-api` to `https://api.omnara.com/v1`. Do not deploy this app.
+The hosted API does not allow browser CORS. `npm run dev` and `npm run demo` both proxy `/omnara-api` to `https://api.omnara.com/v1`. The proxy forwards the bearer token and does not log it.
+
+```bash
+npm install
+npm run demo
+```
+
+`npm run demo` builds the site and serves it on port 8787. This is a temporary demo, not a production launch.
