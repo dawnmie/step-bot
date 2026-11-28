@@ -124,6 +124,11 @@ export function WorkspaceScreen({
           loading={workspace.historyLoading}
           error={workspace.historyError}
           onRetry={workspace.retryStream}
+          client={workspace.client}
+          scope={{ orgId: workspace.account.orgId, projectId: workspace.account.projectId }}
+          agentId={selected.id}
+          userId={workspace.account.user.id}
+          selfActorId={workspace.selfActorId}
         />
         <div className="space-y-3 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {workspace.banner ? <Notice text={workspace.banner} onClose={workspace.clearBanner} /> : null}

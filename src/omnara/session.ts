@@ -1,5 +1,6 @@
 import { sdk } from '@omnara/sdk'
 
+import { findSelfActorId } from './actors'
 import type { StepBotClient } from './client'
 import { StepBotError } from './errors'
 
@@ -18,6 +19,8 @@ export interface AccountSession {
   projects: NamedId[]
   orgId: string
   projectId: string
+  /** Omnara actor for this user in the selected project, when one already exists. */
+  selfActorId?: string
 }
 
 export interface ScopePreference {
@@ -66,6 +69,7 @@ export async function connectAccount(
   const projectId = projects.some((project) => project.id === preference?.projectId)
     ? preference?.projectId ?? projects[0].id
     : projects[0].id
+  const selfActorId = await findSelfActorId(client, { orgId, projectId }, me.data.user.id).catch(() => undefined)
 
   return {
     user: {
@@ -77,6 +81,7 @@ export async function connectAccount(
     projects,
     orgId,
     projectId,
+    selfActorId,
   }
 }
 

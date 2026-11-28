@@ -1,6 +1,7 @@
 import type { InteractionAnswer } from '@omnara/sdk'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { findSelfActorId } from '@/omnara/actors'
 import {
   archiveConversation,
   buildSpawnMessage,
@@ -96,6 +97,7 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
   const [draftPending, setDraftPending] = useState<string[]>([])
   const [sending, setSending] = useState(false)
   const [inviting, setInviting] = useState<string | null>(null)
+  const [selfActorId, setSelfActorId] = useState<string | undefined>()
   const inviteAbort = useRef<AbortController | null>(null)
   const timelineRef = useRef(timeline)
 
@@ -208,13 +210,32 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
   }, [account, selectedId])
 
   useEffect(() => {
+    if (!account) return
+    let cancelled = false
+    void findSelfActorId(client, { orgId: account.orgId, projectId: account.projectId }, account.user.id)
+      .then((id) => {
+        if (!cancelled) setSelfActorId(id)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [account, client])
+
+  const resolvedSelfActorId = selfActorId ?? account?.selfActorId
+
+  useEffect(() => {
     if (!selectedId) return
-    const last = [...timeline.items].reverse().find((item) => item.kind === 'message')
+    const last = [...timeline.items].reverse().find((item) => {
+      if (item.kind !== 'message' || !item.text.trim()) return false
+      if (item.role === 'assistant') return true
+      return !item.actorId || item.actorId === resolvedSelfActorId
+    })
     if (!last || last.kind !== 'message') return
     const spawn = parseSpawnMessage(last.text)
     const text = (spawn ? `请了一位小助手：${spawn.name}` : last.text).replace(/\s+/g, ' ').trim()
     if (text) writePreview(selectedId, text.slice(0, 72))
-  }, [selectedId, timeline])
+  }, [resolvedSelfActorId, selectedId, timeline])
 
   useEffect(() => {
     if (!account || !selectedId) {
@@ -314,7 +335,8 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
 
   async function reloadScope(session: AccountSession) {
     writeScopePreference({ orgId: session.orgId, projectId: session.projectId })
-    setAccount(session)
+    setSelfActorId(undefined)
+    setAccount({ ...session, selfActorId: undefined })
     setRoster({})
     setSelectedId(null)
     setTimeline(emptyTimeline())
@@ -491,6 +513,8 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
 
   return {
     account,
+    client,
+    selfActorId: resolvedSelfActorId,
     booting,
     bootError,
     retryBoot: () => setBootEpoch((value) => value + 1),

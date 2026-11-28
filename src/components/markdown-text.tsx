@@ -51,9 +51,9 @@ const components: Components = {
   hr: () => <hr className="my-3 border-neutral-200" />,
 }
 
-export function MarkdownText({ text }: { text: string }) {
+export function MarkdownText({ text, compact = false }: { text: string; compact?: boolean }) {
   return (
-    <div className="min-w-0 text-[15px] leading-7 break-words">
+    <div className={compact ? 'min-w-0 text-[13px] leading-5 break-words' : 'min-w-0 text-[15px] leading-7 break-words'}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} urlTransform={safeUrl}>
         {text}
       </ReactMarkdown>
