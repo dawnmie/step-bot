@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 
+import { MarkdownText } from '@/components/markdown-text'
 import { parseSpawnMessage, type TimelineDraft, type TimelineItem } from '@/omnara'
 import { outcomeLabel, toolDetail, toolTitle } from '@/ui/tools'
 
@@ -35,9 +36,9 @@ function ActivityBody({
       {resultText && name !== 'ask_question' ? (
         <details className="mt-2">
           <summary className="cursor-pointer text-xs text-neutral-500">看看结果</summary>
-          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap font-sans text-xs leading-5 text-neutral-600">
-            {resultText}
-          </pre>
+          <div className="mt-2 max-h-60 overflow-auto text-neutral-700">
+            <MarkdownText text={resultText} />
+          </div>
         </details>
       ) : null}
     </div>
@@ -134,10 +135,10 @@ export function Transcript({
               className={
                 mine
                   ? 'ml-auto max-w-[85%] rounded-[22px] bg-[#f2f2f4] px-4 py-3 text-sm leading-6 text-neutral-900'
-                  : 'max-w-[90%] px-1 py-1 text-sm leading-6 text-neutral-900'
+                  : 'w-full min-w-0 text-neutral-900'
               }
             >
-              <p className="whitespace-pre-wrap">{item.text}</p>
+              {mine ? <p className="whitespace-pre-wrap">{item.text}</p> : <MarkdownText text={item.text} />}
             </div>
           )
         })}
@@ -151,11 +152,9 @@ export function Transcript({
           />
         ))}
         {draft && (draft.text || draft.thinking) ? (
-          <div className="max-w-[90%] px-1 py-1 text-sm leading-6" aria-live="polite">
-            <p className="whitespace-pre-wrap">
-              {draft.text || '正在想一想'}
-              <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse bg-primary align-middle" />
-            </p>
+          <div className="w-full min-w-0" aria-live="polite">
+            {draft.text ? <MarkdownText text={draft.text} /> : <p className="text-sm text-neutral-400">正在想一想</p>}
+            <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse bg-primary align-middle" />
           </div>
         ) : null}
         {pending.map((text, index) => {
