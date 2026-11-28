@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { ActorIndex } from '@/omnara/actors'
 import { PROCESS_NOTIFICATION_ACTOR_USER_ID } from '@/omnara/actors'
+import type { NoticeAgents } from '@/omnara/notices'
 import type { TimelineItem } from '@/omnara/timeline'
 
 import { Transcript } from './transcript'
@@ -108,5 +109,75 @@ describe('transcript presentation', () => {
     expect(html).not.toContain(`{"path":"/artifacts/${artifactId}"}`)
     expect(html).not.toContain('sha256:')
     expect(html).not.toContain('附有一个文件')
+  })
+})
+
+const childId = 'agt_2vuc7k4tmbhinpoiyj6iszgsda'
+const subagentBody = 'Subagent "Not The Title" (agent_id agt_other, key "nope") finished its turn:\n当前工作目录是 `/workspace`。'
+
+const subagentActors: ActorIndex = {
+  selfId: 'actr_self',
+  byId: {
+    actr_child: { id: 'actr_child', provider: 'omnara', providerUserId: childId, displayName: '' },
+  },
+}
+
+const subagentItem: TimelineItem = {
+  kind: 'message',
+  id: 'sub',
+  sequence: 1,
+  role: 'user',
+  actorId: 'actr_child',
+  text: subagentBody,
+  artifacts: [],
+}
+
+const readyAgents: NoticeAgents = {
+  [childId]: { id: childId, name: 'Agent产品调研助手', subagentKey: 'companion' },
+}
+
+function renderNotice(agents: NoticeAgents) {
+  return renderToStaticMarkup(
+    <Transcript
+      items={[subagentItem]}
+      draft={null}
+      pending={[]}
+      loading={false}
+      error={null}
+      onRetry={() => undefined}
+      client={null}
+      scope={null}
+      agentId="agt_parent"
+      userId="usr_me"
+      actorIndex={subagentActors}
+      noticeAgents={agents}
+    />,
+  )
+}
+
+describe('subagent finish notice', () => {
+  it('titles the collapsed card with the agent name and key', () => {
+    const html = renderNotice(readyAgents)
+    expect(html).toContain('data-agent-notice="Agent产品调研助手"')
+    expect(html).toContain('companion')
+    expect(html).toContain('当前工作目录是 `/workspace`。')
+    expect(html).toContain('<details')
+    expect(html).not.toContain('<details open')
+    expect(html).not.toContain('系统通知')
+    expect(html).not.toContain('后台程序')
+    expect(html).not.toContain('ml-auto')
+  })
+
+  it('keeps the generic notice when the agent record is not ready', () => {
+    const pending = renderNotice({})
+    const failed = renderNotice({ [childId]: 'failed' })
+    for (const html of [pending, failed]) {
+      expect(html).toContain('系统通知')
+      expect(html).toContain('finished its turn:')
+      expect(html).toContain('当前工作目录是 `/workspace`。')
+      expect(html).not.toContain('data-agent-notice')
+      expect(html).not.toContain('Agent产品调研助手')
+      expect(html).not.toContain('后台程序')
+    }
   })
 })

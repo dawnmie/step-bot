@@ -3,12 +3,14 @@ import { useEffect, useMemo, useRef } from 'react'
 
 import { ArtifactCard } from '@/components/artifact-card'
 import { MarkdownText } from '@/components/markdown-text'
-import { actorLabel, messageSource, type ActorIndex } from '@/omnara/actors'
+import { messageSource, type ActorIndex } from '@/omnara/actors'
+import { noticeChrome, type NoticeAgents } from '@/omnara/notices'
 import type { AgentScope } from '@/omnara/agents'
 import type { StepBotClient } from '@/omnara/client'
 import { parseSpawnMessage, type TimelineDraft, type TimelineItem } from '@/omnara'
 import type { TimelineActivity } from '@/omnara/timeline'
 import { useActorIndex } from '@/state/use-actor-index'
+import { useNoticeAgents } from '@/state/use-notice-agents'
 import { groupOutcome, groupTranscriptEntries, type ComputerCall } from '@/ui/computer'
 import { outcomeLabel, toolDetail, toolTitle } from '@/ui/tools'
 
@@ -123,6 +125,23 @@ function SystemNotice({ label, text, markdown }: { label: string; text: string; 
   )
 }
 
+function AgentNotice({ name, subagentKey, text }: { name: string; subagentKey: string | null; text: string }) {
+  return (
+    <aside role="status" aria-label={name} data-agent-notice={name} className="min-w-0 rounded-2xl bg-[#f6f6f7] px-3 py-2 text-sm">
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+          <span className="flex min-w-0 items-center gap-1.5 font-medium text-neutral-700">
+            <ChevronDown className="size-3.5 shrink-0 text-neutral-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+            <span className="truncate">{name}</span>
+          </span>
+          {subagentKey ? <span className="shrink-0 font-mono text-xs text-neutral-400">{subagentKey}</span> : null}
+        </summary>
+        {text ? <p className="mt-2 text-[13px] leading-5 whitespace-pre-wrap text-neutral-600">{text}</p> : null}
+      </details>
+    </aside>
+  )
+}
+
 export function Transcript({
   items,
   draft,
@@ -136,6 +155,7 @@ export function Transcript({
   userId,
   selfActorId,
   actorIndex,
+  noticeAgents,
 }: {
   items: TimelineItem[]
   draft: TimelineDraft | null
@@ -149,6 +169,7 @@ export function Transcript({
   userId: string | null
   selfActorId?: string
   actorIndex?: ActorIndex
+  noticeAgents?: NoticeAgents
 }) {
   const scroller = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
@@ -164,6 +185,8 @@ export function Transcript({
     actorIndex ? undefined : selfActorId,
   )
   const actors = actorIndex ?? liveActors
+  const liveNoticeAgents = useNoticeAgents(noticeAgents ? null : client, noticeAgents ? null : scope, actors)
+  const agents = noticeAgents ?? liveNoticeAgents
   const rows = useMemo(
     () =>
       groupTranscriptEntries([
@@ -235,13 +258,15 @@ export function Transcript({
           if (item.kind === 'activity') return null
           const source = item.role === 'user' ? messageSource(item.actorId, actors, userId ?? '') : 'user'
           if (item.role === 'user' && source !== 'user') {
+            const actor = item.actorId ? actors.byId[item.actorId] : undefined
+            const chrome = noticeChrome(source, actor, agents)
             return (
               <div key={item.id}>
-                <SystemNotice
-                  label={actorLabel(source, item.actorId ? actors.byId[item.actorId] : undefined)}
-                  text={item.text}
-                  markdown={source === 'process'}
-                />
+                {chrome.mode === 'agent' ? (
+                  <AgentNotice name={chrome.name} subagentKey={chrome.subagentKey} text={item.text} />
+                ) : (
+                  <SystemNotice label={chrome.label} text={item.text} markdown={source === 'process'} />
+                )}
                 <ArtifactList ids={item.artifacts} client={client} scope={scope} agentId={agentId} />
               </div>
             )
