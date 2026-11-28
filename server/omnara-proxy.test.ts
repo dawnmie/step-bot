@@ -3,14 +3,19 @@ import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
+import handler from '../api/omnara/[...path].js'
 import { omnaraUpstreamUrl, proxyOmnaraRequest } from './omnara-proxy.mjs'
 
 describe('omnara proxy', () => {
   it('rewrites only the local proxy prefix onto the hosted API', () => {
     expect(omnaraUpstreamUrl('/omnara-api/me', '')).toBe('https://api.omnara.com/v1/me')
     expect(omnaraUpstreamUrl('/omnara-api/orgs/org_x/events/stream', '?stream_deltas=true')).toBe(
+      'https://api.omnara.com/v1/orgs/org_x/events/stream?stream_deltas=true',
+    )
+    expect(omnaraUpstreamUrl('/api/omnara/me', '')).toBe('https://api.omnara.com/v1/me')
+    expect(omnaraUpstreamUrl('/api/omnara/orgs/org_x/events/stream', '?stream_deltas=true')).toBe(
       'https://api.omnara.com/v1/orgs/org_x/events/stream?stream_deltas=true',
     )
     expect(omnaraUpstreamUrl('/other', '')).toBeNull()
@@ -45,6 +50,62 @@ describe('omnara proxy', () => {
     expect(response?.status).toBe(401)
     expect(response?.headers.get('set-cookie')).toBeNull()
     expect(await response?.text()).toContain('unauthorized')
+  })
+
+  it('forwards a POST body from the Vercel function path', async () => {
+    const token = 'omnara_pat_v1_unit-test-token'
+    let seen: { url: string; method: string; authorization: string | null; body: string } | null = null
+    const response = await proxyOmnaraRequest(
+      new Request('https://preview.example/api/omnara/orgs/org_x/agents/agent_x/inputs?stream_deltas=true', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+          'idempotency-key': 'step-1',
+          cookie: 'session=secret',
+        },
+        body: '{"text":"你好"}',
+      }),
+      async (input, init) => {
+        const headers = new Headers(init?.headers)
+        seen = {
+          url: String(input),
+          method: init?.method ?? '',
+          authorization: headers.get('authorization'),
+          body: await new Response(init?.body).text(),
+        }
+        expect(headers.get('cookie')).toBeNull()
+        expect(headers.get('idempotency-key')).toBe('step-1')
+        return new Response('{}', { status: 201, headers: { 'content-type': 'application/json' } })
+      },
+    )
+    expect(seen).toEqual({
+      url: 'https://api.omnara.com/v1/orgs/org_x/agents/agent_x/inputs?stream_deltas=true',
+      method: 'POST',
+      authorization: `Bearer ${token}`,
+      body: '{"text":"你好"}',
+    })
+    expect(response?.status).toBe(201)
+  })
+
+  it('reaches Omnara from the Vercel function path without logging the token', async () => {
+    const token = 'omnara_pat_v1_vercel-path-check'
+    const lines: string[] = []
+    const spy = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      lines.push(args.map(String).join(' '))
+    })
+    try {
+      const response = await handler.fetch(
+        new Request('https://preview.example/api/omnara/me', {
+          headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+        }),
+      )
+      expect(response.status).toBe(401)
+      expect(await response.json()).toMatchObject({ code: 'unauthorized' })
+      expect(lines.join('\n')).not.toContain(token)
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
 

@@ -53,6 +53,17 @@ npm run demo
 
 默认监听 `8787` 端口。已经构建过可以直接 `npm start`。设置 `PORT` 可以换端口。这是临时演示，不是正式上线。
 
+## Vercel Hobby 预览
+
+不要设置 `VITE_OMNARA_BASE_URL`。生产构建会请求同源的 `/omnara-api/...`。`vercel.json` 把它交给 `api/omnara/[...path].js`，由这个函数转发到 `https://api.omnara.com/v1/...`，并带上 `Authorization` 等必要请求头。密钥仍由用户在页面里粘贴，不会写进仓库。
+
+构建命令是 `npm run build`，输出目录是 `dist`。未知路径会回到 `index.html`。事件流在 Vercel 上可能被缓冲或在约 10 秒后断开；打开的对话仍会轮询已保存的事件。
+
+```bash
+npm install
+npm run build
+```
+
 官方包 `@omnara/sdk/browser`（0.1.54）导出的是 Omnara 控制台自己的 Cookie / 登录辅助函数，并不导出 `createOmnaraClient`。文档里的客户端、`bearerToken`、`sdk.*` 和 `openAgentEventStream` 在 `@omnara/sdk`。这一入口基于 `fetch`，可以在浏览器里打包；本应用通过上面的本地代理使用它。
 
 如果某个外壳没有 CORS 限制，可以设置：
@@ -80,3 +91,5 @@ npm run demo
 ```
 
 `npm run demo` builds the site and serves it on port 8787. This is a temporary demo, not a production launch.
+
+For a Vercel Hobby file preview, leave `VITE_OMNARA_BASE_URL` unset. `vercel.json` sends `/omnara-api/...` to `api/omnara/[...path].js`, which forwards the request, including `Authorization`, to `https://api.omnara.com/v1/...`. Build with `npm run build`; the output directory is `dist`. Unknown paths fall back to `index.html`. The event stream may be buffered or cut after about 10 seconds; an open chat still polls saved events.

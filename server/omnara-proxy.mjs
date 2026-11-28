@@ -13,9 +13,12 @@ const FORWARDED_RESPONSE_HEADERS = [
   'content-disposition',
 ]
 
+const PROXY_PREFIXES = ['/omnara-api', '/api/omnara']
+
 export function omnaraUpstreamUrl(pathname, search = '') {
-  if (pathname !== '/omnara-api' && !pathname.startsWith('/omnara-api/')) return null
-  const rest = pathname.slice('/omnara-api'.length) || '/'
+  const prefix = PROXY_PREFIXES.find((item) => pathname === item || pathname.startsWith(`${item}/`))
+  if (!prefix) return null
+  const rest = pathname.slice(prefix.length) || '/'
   if (!rest.startsWith('/') || rest.includes('\\') || rest.includes('://')) return null
   return `https://api.omnara.com/v1${rest}${search}`
 }
