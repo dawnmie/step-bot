@@ -1,3 +1,64 @@
-# New repo
+# Step Bot
 
-This repo was created by a Cursor cloud agent.
+Step Bot 是一个简单、中文优先的聊天助手。它只是 Omnara 的一层薄外壳：对话、工具、云电脑和小助手都跑在 [Omnara](https://app.omnara.com) 上，这个网站自己没有后端。
+
+密钥由你自己提供，只保存在这台浏览器的 `localStorage` 里，不会写进仓库，也不会发给我们自己的服务器。
+
+## 本地运行
+
+需要 Node.js 22 或更新版本。
+
+```bash
+npm install
+npm run dev
+```
+
+浏览器打开终端里打印的本地地址（开发服务端口是 `47321`）。没有密钥时只能停在入口页。贴上有效的个人令牌之后，可以开始对话、看流式回复、继续追问、请小助手，并在时间线里看到搜索和云电脑的活动。
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+## 怎么拿到 Omnara 个人令牌
+
+1. 打开 [https://app.omnara.com](https://app.omnara.com) 并登录。
+2. 点侧边栏**底部**的账号菜单。
+3. 选择 **Personal tokens**。
+4. 点 **New token**。令牌只显示一次，请立刻复制。
+
+个人令牌通常以 `omnara_pat_v1_` 开头。第一次登录 Omnara 时，会准备好默认模型 `omnara-openrouter`（例如 `anthropic/claude-fable-5.2`）和云电脑池 `default-pool`。Step Bot 的助手配置使用这两项，并打开网页搜索、打开网页、向你提问，以及小助手。
+
+## 架构
+
+`src/omnara/` 是可以复用的 Omnara 客户端层，没有 React。以后的手机或桌面外壳可以继续用这一层，自己保管密钥，并直接请求 `https://api.omnara.com/v1`。
+
+界面在 `src/components/`。它只负责中文聊天、密钥入口、小助手和需要你点头或回答的卡片。
+
+## CORS
+
+托管 API `https://api.omnara.com` 对浏览器预检（`OPTIONS`）返回 `401`，响应里没有 `Access-Control-Allow-Origin`。浏览器不能直接调用它。这和官方说明一致：浏览器应用需要经过自己的后端。
+
+因此 `npm run dev` 使用 Vite 的本地代理，把 `/omnara-api` 转发到 `https://api.omnara.com/v1`。密钥仍然由浏览器附在请求上，只是先经过你自己机器上的开发服务，再到达 Omnara。这个仓库不部署、不发布。
+
+官方包 `@omnara/sdk/browser`（0.1.54）导出的是 Omnara 控制台自己的 Cookie / 登录辅助函数，并不导出 `createOmnaraClient`。文档里的客户端、`bearerToken`、`sdk.*` 和 `openAgentEventStream` 在 `@omnara/sdk`。这一入口基于 `fetch`，可以在浏览器里打包；本应用通过上面的本地代理使用它。
+
+如果某个外壳没有 CORS 限制，可以设置：
+
+```bash
+VITE_OMNARA_BASE_URL=https://api.omnara.com/v1
+```
+
+## English
+
+Step Bot is a Chinese-first chat shell over Omnara. The agent loop, tools, machines, and subagents stay on Omnara. This repo is frontend only.
+
+```bash
+npm install
+npm run dev
+```
+
+Create a personal token at [https://app.omnara.com](https://app.omnara.com): account menu at the bottom of the sidebar → Personal tokens → New token. Paste it into the app. It stays in `localStorage` and is never committed.
+
+The hosted API does not allow browser CORS, so the dev server proxies `/omnara-api` to `https://api.omnara.com/v1`. Do not deploy this app.
