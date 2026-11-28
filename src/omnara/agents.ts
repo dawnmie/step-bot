@@ -95,13 +95,14 @@ export async function launchConversation(
   client: StepBotClient,
   scope: AgentScope,
   message: string,
+  name?: string,
 ): Promise<AgentSummary> {
   const response = await sdk.createAgent({
     client,
     path: { orgID: scope.orgId, projectID: scope.projectId },
     body: {
       config_source: { source: stepBotConfig(), source_format: 'json' },
-      name: conversationName(message),
+      name: name?.trim() || conversationName(message),
       message,
     },
   })

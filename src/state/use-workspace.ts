@@ -26,13 +26,23 @@ import {
   type TimelineState,
 } from '@/omnara'
 import {
-  readLastAgent,
   readScopePreference,
   writeLastAgent,
+  writePreview,
   writeScopePreference,
   writeSubagentRole,
 } from '@/omnara/browser-store'
 import { applyTimelineFrame } from '@/omnara/timeline'
+import { parseSpawnMessage } from '@/omnara/spawn'
+
+function latestHomeId(map: Record<string, AgentSummary>, selectedAgent?: AgentSummary) {
+  if (selectedAgent?.parentId) return selectedAgent.parentId
+  if (selectedAgent && !selectedAgent.parentId) return selectedAgent.id
+  const tops = Object.values(map)
+    .filter((agent) => !agent.parentId && !agent.archived)
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+  return tops[0]?.id ?? null
+}
 
 function wait(ms: number, signal: AbortSignal): Promise<boolean> {
   if (signal.aborted) return Promise.resolve(false)
@@ -127,8 +137,6 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
           const conversations = await listConversations(client, scopeOf(session))
           if (cancelled) return
           merge(conversations)
-          const last = readLastAgent(session.projectId)
-          if (last && conversations.some((item) => item.id === last)) setSelectedId(last)
         } catch (error) {
           if (!cancelled) setBanner(explain(error))
         }
@@ -155,7 +163,7 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
   }, [account, client])
 
   const selected = selectedId ? roster[selectedId] : undefined
-  const rootId = selected?.parentId ?? selected?.id ?? null
+  const rootId = latestHomeId(roster, selected)
 
   useEffect(() => {
     if (!account || !rootId) return
@@ -192,6 +200,15 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
     if (!account) return
     writeLastAgent(account.projectId, selectedId)
   }, [account, selectedId])
+
+  useEffect(() => {
+    if (!selectedId) return
+    const last = [...timeline.items].reverse().find((item) => item.kind === 'message')
+    if (!last || last.kind !== 'message') return
+    const spawn = parseSpawnMessage(last.text)
+    const text = (spawn ? `请了一位小助手：${spawn.name}` : last.text).replace(/\s+/g, ' ').trim()
+    if (text) writePreview(selectedId, text.slice(0, 72))
+  }, [selectedId, timeline])
 
   useEffect(() => {
     if (!account || !selectedId) {
@@ -277,8 +294,6 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
     setTimeline(emptyTimeline())
     const conversations = await listConversations(client, scopeOf(session))
     merge(conversations)
-    const last = readLastAgent(session.projectId)
-    if (last && conversations.some((item) => item.id === last)) setSelectedId(last)
   }
 
   async function chooseOrg(orgId: string) {
@@ -373,7 +388,7 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
   }
 
   async function invite(name: string, role: string) {
-    if (!account || !rootId || inviting) return
+    if (!account || inviting) return
     const safeName = name.trim()
     if (!safeName) return
     inviteAbort.current?.abort()
@@ -381,19 +396,30 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
     inviteAbort.current = ac
     setInviting(safeName)
     setBanner(null)
-    const before = new Set(
-      Object.values(rosterRef.current)
-        .filter((agent) => agent.parentId === rootId)
-        .map((agent) => agent.id),
-    )
-    const message = buildSpawnMessage(safeName, role)
-    pushPending(rootId, message)
+    let parentId = latestHomeId(rosterRef.current)
     try {
-      await sendMessage(client, scopeOf(account), rootId, message)
+      if (!parentId) {
+        const createdHome = await launchConversation(
+          client,
+          scopeOf(account),
+          '你好。我准备请小助手一起做事。',
+          'Step Bot',
+        )
+        merge([createdHome])
+        parentId = createdHome.id
+      }
+      const before = new Set(
+        Object.values(rosterRef.current)
+          .filter((agent) => agent.parentId === parentId)
+          .map((agent) => agent.id),
+      )
+      const message = buildSpawnMessage(safeName, role)
+      pushPending(parentId, message)
+      await sendMessage(client, scopeOf(account), parentId, message)
       for (let attempt = 0; attempt < 30; attempt += 1) {
         const keepGoing = await wait(2_000, ac.signal)
         if (!keepGoing) return
-        const kids = await listSubagents(client, scopeOf(account), rootId)
+        const kids = await listSubagents(client, scopeOf(account), parentId)
         merge(kids)
         const created =
           kids.find((agent) => !before.has(agent.id) && agent.name === safeName) ??
@@ -407,7 +433,6 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
       setBanner('主助手还没有派出小助手。回到主对话看看它怎么说，然后可以再试一次。')
     } catch (error) {
       if (!ac.signal.aborted) {
-        dropPending(rootId, message)
         setBanner(explain(error))
       }
     } finally {
@@ -444,6 +469,7 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
     bootError,
     retryBoot: () => setBootEpoch((value) => value + 1),
     selectedId,
+    home: conversations.find((agent) => !agent.archived) ?? null,
     conversations,
     children,
     selected: selected ?? null,

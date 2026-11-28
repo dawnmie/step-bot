@@ -26,16 +26,16 @@ function ActivityBody({
 }) {
   const detail = toolDetail(name, input)
   return (
-    <div className="rounded-2xl bg-[#fff7ee] px-3 py-2 text-sm ring-1 ring-[#efd7b8]">
+    <div className="rounded-2xl bg-[#f6f6f7] px-3 py-2 text-sm">
       <div className="flex items-center justify-between gap-3">
-        <p className="font-medium text-[#8a4b16]">{toolTitle(name)}</p>
-        <p className="text-xs text-[#a56a32]">{outcomeLabel(outcome)}</p>
+        <p className="font-medium text-neutral-700">{toolTitle(name)}</p>
+        <p className="text-xs text-neutral-400">{outcomeLabel(outcome)}</p>
       </div>
-      {detail ? <p className="mt-1 line-clamp-3 font-mono text-xs leading-5 break-all text-[#6d5338]">{detail}</p> : null}
+      {detail ? <p className="mt-1 line-clamp-3 font-mono text-xs leading-5 break-all text-neutral-500">{detail}</p> : null}
       {resultText && name !== 'ask_question' ? (
         <details className="mt-2">
-          <summary className="cursor-pointer text-xs text-[#8a4b16]">看看结果</summary>
-          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap font-sans text-xs leading-5 text-[#4d3b2a]">
+          <summary className="cursor-pointer text-xs text-neutral-500">看看结果</summary>
+          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap font-sans text-xs leading-5 text-neutral-600">
             {resultText}
           </pre>
         </details>
@@ -121,7 +121,7 @@ export function Transcript({
           const spawn = item.role === 'user' ? parseSpawnMessage(item.text) : null
           if (spawn) {
             return (
-              <div key={item.id} className="ml-auto max-w-[85%] rounded-2xl bg-secondary px-4 py-3 text-sm">
+              <div key={item.id} className="ml-auto max-w-[85%] rounded-[22px] bg-[#f2f2f4] px-4 py-3 text-sm">
                 <p className="font-medium">请了一位小助手：{spawn.name}</p>
                 {spawn.role ? <p className="mt-1 text-muted-foreground">{spawn.role}</p> : null}
               </div>
@@ -133,8 +133,8 @@ export function Transcript({
               key={item.id}
               className={
                 mine
-                  ? 'ml-auto max-w-[85%] rounded-3xl rounded-br-lg bg-foreground px-4 py-3 text-sm leading-6 text-background'
-                  : 'max-w-[90%] rounded-3xl rounded-bl-lg bg-card px-4 py-3 text-sm leading-6 shadow-sm ring-1 ring-foreground/10'
+                  ? 'ml-auto max-w-[85%] rounded-[22px] bg-[#f2f2f4] px-4 py-3 text-sm leading-6 text-neutral-900'
+                  : 'max-w-[90%] px-1 py-1 text-sm leading-6 text-neutral-900'
               }
             >
               <p className="whitespace-pre-wrap">{item.text}</p>
@@ -151,7 +151,7 @@ export function Transcript({
           />
         ))}
         {draft && (draft.text || draft.thinking) ? (
-          <div className="max-w-[90%] rounded-3xl rounded-bl-lg bg-card px-4 py-3 text-sm leading-6 ring-1 ring-foreground/10" aria-live="polite">
+          <div className="max-w-[90%] px-1 py-1 text-sm leading-6" aria-live="polite">
             <p className="whitespace-pre-wrap">
               {draft.text || '正在想一想'}
               <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse bg-primary align-middle" />
@@ -161,7 +161,7 @@ export function Transcript({
         {pending.map((text, index) => {
           const spawn = parseSpawnMessage(text)
           return (
-            <div key={`${index}-${text.slice(0, 12)}`} className="ml-auto max-w-[85%] rounded-3xl bg-foreground/85 px-4 py-3 text-sm leading-6 text-background">
+            <div key={`${index}-${text.slice(0, 12)}`} className="ml-auto max-w-[85%] rounded-[22px] bg-[#f2f2f4] px-4 py-3 text-sm leading-6 text-neutral-500">
               {spawn ? `请了一位小助手：${spawn.name}` : text}
             </div>
           )

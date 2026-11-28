@@ -29,7 +29,7 @@ export function Composer({
 
   return (
     <form
-      className="rounded-3xl bg-card p-2 ring-1 ring-foreground/10"
+      className="rounded-[28px] bg-[#f3f3f5] px-3 py-2"
       onSubmit={(event) => {
         event.preventDefault()
         submit()
@@ -39,7 +39,7 @@ export function Composer({
         value={value}
         disabled={disabled}
         placeholder={placeholder}
-        className="max-h-40 min-h-12 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
+        className="max-h-32 min-h-10 resize-none border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -48,18 +48,15 @@ export function Composer({
           }
         }}
       />
-      <div className="flex items-center justify-between gap-2 px-2 pb-1">
-        <p className="text-xs text-muted-foreground">Enter 发送，Shift+Enter 换行</p>
-        <div className="flex gap-2">
-          {busy ? (
-            <Button type="button" variant="outline" onClick={onStop}>
-              停一下
-            </Button>
-          ) : null}
-          <Button type="submit" disabled={disabled || sending || value.trim().length === 0}>
-            发送
+      <div className="flex items-center justify-end gap-2 px-1 pb-1">
+        {busy ? (
+          <Button type="button" variant="outline" className="h-9 rounded-full bg-white" onClick={onStop}>
+            停一下
           </Button>
-        </div>
+        ) : null}
+        <Button type="submit" className="h-9 rounded-full px-4" disabled={disabled || sending || value.trim().length === 0}>
+          发送
+        </Button>
       </div>
     </form>
   )

@@ -1,6 +1,7 @@
 const TOKEN_KEY = 'step-bot.omnara-token'
 const SCOPE_KEY = 'step-bot.scope'
 const ROLES_KEY = 'step-bot.subagent-roles'
+const PREVIEWS_KEY = 'step-bot.previews'
 const LAST_AGENT_KEY = 'step-bot.last-agent'
 
 export interface ScopePreference {
@@ -94,6 +95,31 @@ export function readSubagentRole(agentId: string): string | null {
   } catch {
     return null
   }
+}
+
+export function readPreview(agentId: string): string | null {
+  const raw = read(PREVIEWS_KEY)
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as Record<string, string>
+    return parsed[agentId] ?? null
+  } catch {
+    return null
+  }
+}
+
+export function writePreview(agentId: string, text: string) {
+  const raw = read(PREVIEWS_KEY)
+  let parsed: Record<string, string> = {}
+  if (raw) {
+    try {
+      parsed = JSON.parse(raw) as Record<string, string>
+    } catch {
+      parsed = {}
+    }
+  }
+  parsed[agentId] = text
+  write(PREVIEWS_KEY, JSON.stringify(parsed))
 }
 
 export function writeSubagentRole(agentId: string, role: string) {

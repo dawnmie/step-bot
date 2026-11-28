@@ -1,32 +1,24 @@
 import { useState } from 'react'
+import { ChevronLeft } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { maskToken } from '@/omnara/browser-store'
 import { connectAccount, createStepBotClient, toStepBotError, type AccountSession } from '@/omnara'
 
-export function SettingsDialog({
-  open,
-  onOpenChange,
+export function SettingsScreen({
   account,
   token,
+  onBack,
   onReplace,
   onSignOut,
   onChooseOrg,
   onChooseProject,
 }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
   account: AccountSession
   token: string
+  onBack: () => void
   onReplace: (token: string) => void
   onSignOut: () => void
   onChooseOrg: (orgId: string) => void
@@ -35,6 +27,8 @@ export function SettingsDialog({
   const [nextKey, setNextKey] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
+  const orgName = account.orgs.find((org) => org.id === account.orgId)?.name
+  const projectName = account.projects.find((project) => project.id === account.projectId)?.name
 
   async function replace() {
     const value = nextKey.trim()
@@ -45,7 +39,6 @@ export function SettingsDialog({
       await connectAccount(createStepBotClient(value))
       setNextKey('')
       onReplace(value)
-      onOpenChange(false)
     } catch (cause) {
       setError(toStepBotError(cause).message)
     } finally {
@@ -54,23 +47,30 @@ export function SettingsDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>密钥和空间</DialogTitle>
-          <DialogDescription>
-            {account.user.displayName}
-            {account.user.email ? ` · ${account.user.email}` : ''}。密钥只存在这台浏览器里。
-          </DialogDescription>
-        </DialogHeader>
-        <p className="text-sm">
-          当前密钥 <span className="font-mono">{maskToken(token)}</span>
+    <div className="mx-auto flex h-dvh w-full max-w-[440px] flex-col bg-white">
+      <header className="flex items-center gap-2 px-3 pt-4">
+        <button
+          type="button"
+          className="flex size-11 items-center justify-center rounded-full border border-neutral-200"
+          onClick={onBack}
+          aria-label="返回"
+        >
+          <ChevronLeft className="size-5" />
+        </button>
+        <h1 className="text-[17px] font-medium">我的</h1>
+      </header>
+      <div className="flex-1 overflow-y-auto px-5 pt-8 pb-8">
+        <p className="text-[17px] font-medium">{account.user.displayName}</p>
+        {account.user.email ? <p className="mt-1 text-sm text-neutral-400">{account.user.email}</p> : null}
+        <p className="mt-6 text-sm text-neutral-500">
+          当前密钥 <span className="font-mono text-neutral-800">{maskToken(token)}</span>
         </p>
+        <p className="mt-2 text-sm leading-6 text-neutral-400">密钥只存在这台浏览器里，不会发给 Step Bot 的服务器。</p>
         {account.orgs.length > 1 ? (
-          <label className="block space-y-1.5 text-sm">
+          <label className="mt-6 block space-y-1.5 text-sm">
             <span className="font-medium">组织</span>
             <select
-              className="h-10 w-full rounded-lg border bg-card px-3"
+              className="h-12 w-full rounded-2xl border-0 bg-[#f3f3f5] px-3"
               value={account.orgId}
               onChange={(event) => onChooseOrg(event.target.value)}
             >
@@ -81,12 +81,16 @@ export function SettingsDialog({
               ))}
             </select>
           </label>
-        ) : null}
+        ) : (
+          <p className="mt-6 text-sm text-neutral-400">
+            空间：{orgName} / {projectName}
+          </p>
+        )}
         {account.projects.length > 1 ? (
-          <label className="block space-y-1.5 text-sm">
+          <label className="mt-4 block space-y-1.5 text-sm">
             <span className="font-medium">项目</span>
             <select
-              className="h-10 w-full rounded-lg border bg-card px-3"
+              className="h-12 w-full rounded-2xl border-0 bg-[#f3f3f5] px-3"
               value={account.projectId}
               onChange={(event) => onChooseProject(event.target.value)}
             >
@@ -97,20 +101,15 @@ export function SettingsDialog({
               ))}
             </select>
           </label>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            使用默认空间：{account.orgs.find((org) => org.id === account.orgId)?.name} /{' '}
-            {account.projects.find((project) => project.id === account.projectId)?.name}
-          </p>
-        )}
+        ) : null}
         <form
-          className="space-y-3"
+          className="mt-8 space-y-3"
           onSubmit={(event) => {
             event.preventDefault()
             void replace()
           }}
         >
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <Label htmlFor="replace-key">更换密钥</Label>
             <Input
               id="replace-key"
@@ -118,21 +117,19 @@ export function SettingsDialog({
               autoComplete="off"
               value={nextKey}
               placeholder="贴上新的个人令牌"
-              className="h-11"
+              className="h-12 rounded-2xl border-0 bg-[#f3f3f5] px-4"
               onChange={(event) => setNextKey(event.target.value)}
             />
           </div>
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={checking || nextKey.trim().length === 0}>
-              {checking ? '正在确认…' : '更新密钥'}
-            </Button>
-            <Button type="button" variant="outline" onClick={onSignOut}>
-              清除密钥并退出
-            </Button>
-          </div>
+          {error ? <p className="text-sm text-red-600">{error}</p> : null}
+          <Button type="submit" className="h-12 w-full rounded-full" disabled={checking || nextKey.trim().length === 0}>
+            {checking ? '正在确认…' : '更新密钥'}
+          </Button>
+          <Button type="button" variant="outline" className="h-12 w-full rounded-full" onClick={onSignOut}>
+            清除密钥并退出
+          </Button>
         </form>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   )
 }
