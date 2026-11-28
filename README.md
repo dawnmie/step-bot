@@ -55,9 +55,9 @@ npm run demo
 
 ## Vercel Hobby 预览
 
-不要设置 `VITE_OMNARA_BASE_URL`。生产构建会请求同源的 `/omnara-api/...`。`vercel.json` 把它交给 `api/omnara/[...path].js`，由这个函数转发到 `https://api.omnara.com/v1/...`，并带上 `Authorization` 等必要请求头。密钥仍由用户在页面里粘贴，不会写进仓库。
+不要设置 `VITE_OMNARA_BASE_URL`。生产构建只产出静态页面，并请求同源的 `/omnara-api/...`。`vercel.json` 用外部重写把这个路径转到 `https://api.omnara.com/v1/...`，浏览器仍停在预览域名上，因此不会向 Omnara 发 CORS 预检。Vite 的 `dist` 不会编译 `api/` 目录，Hobby 预览不要依赖那个函数。`api/omnara/[...path].js` 和 `server/omnara-proxy.mjs` 只给本地演示服务使用。密钥仍由用户在页面里粘贴，不会写进仓库。
 
-构建命令是 `npm run build`，输出目录是 `dist`。未知路径会回到 `index.html`。事件流在 Vercel 上可能被缓冲或在约 10 秒后断开；打开的对话仍会轮询已保存的事件。
+构建命令是 `npm run build`，输出目录是 `dist`。除 `/omnara-api` 以外的未知路径会回到 `index.html`。事件流在 Vercel 上可能被缓冲；打开的对话仍会轮询已保存的事件。这是预览，不是正式上线。
 
 ```bash
 npm install
@@ -92,4 +92,4 @@ npm run demo
 
 `npm run demo` builds the site and serves it on port 8787. This is a temporary demo, not a production launch.
 
-For a Vercel Hobby file preview, leave `VITE_OMNARA_BASE_URL` unset. `vercel.json` sends `/omnara-api/...` to `api/omnara/[...path].js`, which forwards the request, including `Authorization`, to `https://api.omnara.com/v1/...`. Build with `npm run build`; the output directory is `dist`. Unknown paths fall back to `index.html`. The event stream may be buffered or cut after about 10 seconds; an open chat still polls saved events.
+For a Vercel Hobby file preview, leave `VITE_OMNARA_BASE_URL` unset. `npm run build` emits only the static client in `dist`. `vercel.json` rewrites `/omnara-api/...` to `https://api.omnara.com/v1/...`, so the browser stays on the preview host and does not send a CORS preflight to Omnara. The `api/` function is not part of that static build; `api/omnara/[...path].js` and `server/omnara-proxy.mjs` are for the local demo server. Other unknown paths fall back to `index.html`. The event stream may be buffered; an open chat still polls saved events. This is a preview, not a production launch.

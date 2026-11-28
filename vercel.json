@@ -6,14 +6,14 @@
   "rewrites": [
     {
       "source": "/omnara-api",
-      "destination": "/api/omnara"
+      "destination": "https://api.omnara.com/v1"
     },
     {
       "source": "/omnara-api/:path*",
-      "destination": "/api/omnara/:path*"
+      "destination": "https://api.omnara.com/v1/:path*"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!omnara-api/).*)",
       "destination": "/index.html"
     }
   ]
