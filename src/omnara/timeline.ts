@@ -6,6 +6,9 @@ export interface TimelineMessage {
   sequence: number
   role: 'user' | 'assistant'
   text: string
+  /** Set on content inputs. Process notices use Omnara's process-notification actor. */
+  actorId?: string
+  artifacts: string[]
 }
 
 export interface TimelineActivity {
@@ -15,6 +18,7 @@ export interface TimelineActivity {
   toolName: string
   input: Record<string, unknown> | null
   resultText: string
+  artifacts: string[]
   outcome: ActivityOutcome
 }
 
@@ -66,22 +70,68 @@ function clip(text: string, max = 1500): string {
   return `${trimmed.slice(0, max)}…`
 }
 
-function textFromBlocks(value: unknown, includeStructured: boolean): string {
-  if (!Array.isArray(value)) return ''
+/** Public artifact ids, from the Omnara API pattern `art_` + 26 Crockford base32 characters. */
+const ARTIFACT_ID = /^art_[a-z2-7]{26}$/
+const ARTIFACT_PATH = /^\/artifacts\/(art_[a-z2-7]{26})$/
+const LOCATOR_KEYS = new Set(['path', 'digest', 'content_type', 'filename', 'size_bytes', 'media_type'])
+
+export function artifactIdFromPath(path: string): string | null {
+  const match = ARTIFACT_PATH.exec(path.trim())
+  return match?.[1] ?? null
+}
+
+function hiddenBlock(record: Record<string, unknown>): boolean {
+  const metadata = asRecord(record.metadata)
+  return metadata?.omnara_hidden === 'true'
+}
+
+/**
+ * Artifact tool results carry a `media_ref` plus structured path/digest blocks.
+ * Those locators are not something to print; the artifact id is.
+ * Returns skip=true when the object only restates an artifact the card will show.
+ */
+function locatorDecision(value: Record<string, unknown>): { skip: boolean; artifactId: string | null } {
+  const keys = Object.keys(value)
+  if (keys.length === 0 || keys.some((key) => !LOCATOR_KEYS.has(key))) {
+    return { skip: false, artifactId: null }
+  }
+  const artifactId = typeof value.path === 'string' ? artifactIdFromPath(value.path) : null
+  if (artifactId) return { skip: true, artifactId }
+  if (typeof value.path === 'string' && value.path.trim().length > 0) {
+    return { skip: false, artifactId: null }
+  }
+  return { skip: true, artifactId: null }
+}
+
+export interface BlockRead {
+  text: string
+  artifacts: string[]
+}
+
+export function readBlocks(value: unknown, includeStructured: boolean, max = 1500): BlockRead {
+  if (!Array.isArray(value)) return { text: '', artifacts: [] }
   const parts: string[] = []
+  const artifacts: string[] = []
   for (const block of value) {
     const record = asRecord(block)
-    if (!record) continue
+    if (!record || hiddenBlock(record)) continue
     if ((record.type === 'text' || record.type === 'error') && typeof record.text === 'string') {
       parts.push(record.text)
-    } else if (includeStructured && record.type === 'structured_data') {
+    } else if (record.type === 'media_ref' && typeof record.artifact_id === 'string' && ARTIFACT_ID.test(record.artifact_id)) {
+      artifacts.push(record.artifact_id)
+    } else if (record.type === 'structured_data') {
+      const structured = asRecord(record.value)
+      if (structured) {
+        const decision = locatorDecision(structured)
+        if (decision.artifactId) artifacts.push(decision.artifactId)
+        if (decision.skip) continue
+      }
+      if (!includeStructured) continue
       const preview = JSON.stringify(record.value)
       if (preview && preview !== '{}' && preview !== 'null') parts.push(preview)
-    } else if (record.type === 'media_ref') {
-      parts.push('（附有一个文件）')
     }
   }
-  return clip(parts.join('\n'))
+  return { text: clip(parts.join('\n'), max), artifacts: [...new Set(artifacts)] }
 }
 
 function sortItems(items: TimelineItem[]): TimelineItem[] {
@@ -100,6 +150,7 @@ function upsertActivity(items: TimelineItem[], activity: TimelineActivity): Time
     toolName: activity.toolName || current.toolName,
     input: activity.input ?? current.input,
     resultText: activity.resultText || current.resultText,
+    artifacts: activity.artifacts.length > 0 ? activity.artifacts : current.artifacts,
     outcome: activity.outcome,
     sequence: current.sequence || activity.sequence,
   }
@@ -155,11 +206,12 @@ function applyDurable(state: TimelineState, frame: Record<string, unknown>, sequ
   if (kind === 'agent_input') {
     const inputKind = frame.input_kind
     if (inputKind === 'content') {
-      const text = textFromBlocks(frame.content_blocks, false)
-      if (text) {
+      const read = readBlocks(frame.content_blocks, false, 8000)
+      if (read.text || read.artifacts.length > 0) {
+        const actorId = typeof frame.actor_id === 'string' ? frame.actor_id : undefined
         items = sortItems([
           ...items,
-          { kind: 'message', id: `msg:${sequence}`, sequence, role: 'user', text },
+          { kind: 'message', id: `msg:${sequence}`, sequence, role: 'user', text: read.text, actorId, artifacts: read.artifacts },
         ])
       }
     } else if (inputKind === 'control') {
@@ -174,11 +226,18 @@ function applyDurable(state: TimelineState, frame: Record<string, unknown>, sequ
   if (kind === 'model_output') {
     const contextId = typeof frame.model_call_context_id === 'string' ? frame.model_call_context_id : ''
     if (draft?.contextId === contextId) draft = null
-    const text = textFromBlocks(frame.content_blocks, false)
-    if (text) {
+    const read = readBlocks(frame.content_blocks, false, 8000)
+    if (read.text || read.artifacts.length > 0) {
       items = sortItems([
         ...items,
-        { kind: 'message', id: `msg:${sequence}`, sequence, role: 'assistant', text },
+        {
+          kind: 'message',
+          id: `msg:${sequence}`,
+          sequence,
+          role: 'assistant',
+          text: read.text,
+          artifacts: read.artifacts,
+        },
       ])
     }
     if (Array.isArray(frame.content_blocks)) {
@@ -192,6 +251,7 @@ function applyDurable(state: TimelineState, frame: Record<string, unknown>, sequ
           toolName: typeof record.name === 'string' ? record.name : 'tool',
           input: asRecord(record.input),
           resultText: '',
+          artifacts: [],
           outcome: 'running',
         })
       }
@@ -204,13 +264,15 @@ function applyDurable(state: TimelineState, frame: Record<string, unknown>, sequ
       outcome === 'succeeded' || outcome === 'failed' || outcome === 'denied' || outcome === 'canceled'
         ? outcome
         : 'succeeded'
+    const read = readBlocks(frame.content_blocks, true, 4000)
     items = upsertActivity(items, {
       kind: 'activity',
       id: frame.tool_call_id,
       sequence,
       toolName: '',
       input: null,
-      resultText: textFromBlocks(frame.content_blocks, true),
+      resultText: read.text,
+      artifacts: read.artifacts,
       outcome: settled,
     })
   }
