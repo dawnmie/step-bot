@@ -156,7 +156,7 @@ export function WorkspaceScreen({
               busy={selected.activity === 'running'}
               sending={workspace.sending}
               placeholder={selected.parentId ? '跟这位小助手说…' : '想做的事，用一句话说'}
-              onSend={(text) => void workspace.send(text)}
+              onSend={(text, files) => workspace.send(text, files)}
               onStop={() => void workspace.stop()}
             />
           )}
@@ -207,13 +207,14 @@ export function WorkspaceScreen({
         <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
           <p className="text-sm leading-6 text-neutral-400">说一句，我就开始。也可以先回去请一位小助手。</p>
         </div>
-        <div className="px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="space-y-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {workspace.banner ? <Notice text={workspace.banner} onClose={workspace.clearBanner} /> : null}
           <Composer
             disabled={workspace.sending}
             busy={false}
             sending={workspace.sending}
             placeholder="想做的事，用一句话说"
-            onSend={(text) => void workspace.send(text)}
+            onSend={(text, files) => workspace.send(text, files)}
             onStop={() => undefined}
           />
         </div>

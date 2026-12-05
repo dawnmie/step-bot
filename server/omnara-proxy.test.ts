@@ -54,7 +54,7 @@ describe('omnara proxy', () => {
 
   it('forwards a POST body from the Vercel function path', async () => {
     const token = 'omnara_pat_v1_unit-test-token'
-    let seen: { url: string; method: string; authorization: string | null; body: string } | null = null
+    let seen: { url: string; method: string; authorization: string | null; contentType: string | null; body: string } | null = null
     const response = await proxyOmnaraRequest(
       new Request('https://preview.example/api/omnara/orgs/org_x/agents/agent_x/inputs?stream_deltas=true', {
         method: 'POST',
@@ -64,7 +64,12 @@ describe('omnara proxy', () => {
           'idempotency-key': 'step-1',
           cookie: 'session=secret',
         },
-        body: '{"text":"你好"}',
+        body: JSON.stringify({
+          content_blocks: [
+            { type: 'text', text: '看看' },
+            { type: 'media', media_type: 'text/plain', filename: 'note.txt', data: 'aGVsbG8=' },
+          ],
+        }),
       }),
       async (input, init) => {
         const headers = new Headers(init?.headers)
@@ -72,6 +77,7 @@ describe('omnara proxy', () => {
           url: String(input),
           method: init?.method ?? '',
           authorization: headers.get('authorization'),
+          contentType: headers.get('content-type'),
           body: await new Response(init?.body).text(),
         }
         expect(headers.get('cookie')).toBeNull()
@@ -83,7 +89,13 @@ describe('omnara proxy', () => {
       url: 'https://api.omnara.com/v1/orgs/org_x/agents/agent_x/inputs?stream_deltas=true',
       method: 'POST',
       authorization: `Bearer ${token}`,
-      body: '{"text":"你好"}',
+      contentType: 'application/json',
+      body: JSON.stringify({
+        content_blocks: [
+          { type: 'text', text: '看看' },
+          { type: 'media', media_type: 'text/plain', filename: 'note.txt', data: 'aGVsbG8=' },
+        ],
+      }),
     })
     expect(response?.status).toBe(201)
   })
