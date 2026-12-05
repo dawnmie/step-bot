@@ -46,6 +46,9 @@ export function toStepBotError(error: unknown): StepBotError {
     if (status === 404 || error.code === 'not_found') {
       return new StepBotError('not_found', '没有找到这场对话，它可能已经结束了。', status)
     }
+    if (status === 413) {
+      return new StepBotError('validation', '文件太大，这次没能送出。请换成更小的文件。', status)
+    }
     if (error.code === 'validation_failed') {
       return new StepBotError('validation', `没能完成：${error.message}`, status)
     }

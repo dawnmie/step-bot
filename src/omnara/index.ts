@@ -12,6 +12,7 @@ export { connectAccount, listProjectsForOrg, type AccountSession, type NamedId }
 export {
   archiveConversation,
   getAgentSummary,
+  LaunchDeliveryError,
   launchConversation,
   listConversations,
   listSubagents,

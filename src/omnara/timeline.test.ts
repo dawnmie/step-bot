@@ -127,6 +127,30 @@ describe('timeline', () => {
     })
   })
 
+  it('keeps a stored file on the user message and does not print inline bytes', () => {
+    const artifactId = 'art_agrcf744aj3hxotut6nwq4widu'
+    const state = reduceTimeline([
+      {
+        event_kind: 'agent_input',
+        sequence: 1,
+        input_kind: 'content',
+        content_blocks: [
+          { type: 'text', text: '看看这张图' },
+          { type: 'media', media_type: 'image/png', filename: 'chart.png', data: 'iVBORw0KGgo=' },
+          { type: 'media_ref', artifact_id: artifactId },
+        ],
+      },
+    ])
+    expect(state.items[0]).toMatchObject({
+      kind: 'message',
+      role: 'user',
+      text: '看看这张图',
+      artifacts: [artifactId],
+    })
+    expect(JSON.stringify(state.items[0])).not.toContain('iVBORw0KGgo')
+    expect(JSON.stringify(state.items[0])).not.toContain('chart.png')
+  })
+
   it('turns artifact tool results into ids instead of raw JSON', () => {
     const artifactId = 'art_agrcf744aj3hxotut6nwq4widu'
     const state = reduceTimeline([

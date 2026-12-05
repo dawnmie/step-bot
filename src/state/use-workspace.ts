@@ -2,6 +2,7 @@ import type { InteractionAnswer } from '@omnara/sdk'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { findSelfActorId } from '@/omnara/actors'
+import { readOutgoingFiles, retainUnmatchedPending, type PendingAttachment, type PendingMessage } from '@/omnara/attachments'
 import {
   archiveConversation,
   buildSpawnMessage,
@@ -12,6 +13,7 @@ import {
   getAgentSummary,
   loadEventsAfter,
   lastSequence,
+  LaunchDeliveryError,
   launchConversation,
   listConversations,
   listOpenInteractions,
@@ -58,16 +60,13 @@ function wait(ms: number, signal: AbortSignal): Promise<boolean> {
   })
 }
 
-function unmatchedPending(timeline: TimelineState, pending: string[]): string[] {
-  const pool = timeline.items.flatMap((item) =>
-    item.kind === 'message' && item.role === 'user' ? [item.text] : [],
+function visiblePending(timeline: TimelineState, pending: PendingMessage[]): PendingMessage[] {
+  return retainUnmatchedPending(
+    timeline.items.flatMap((item) =>
+      item.kind === 'message' && item.role === 'user' ? [{ text: item.text, attachmentCount: item.artifacts.length }] : [],
+    ),
+    pending,
   )
-  return pending.filter((text) => {
-    const index = pool.indexOf(text)
-    if (index === -1) return true
-    pool.splice(index, 1)
-    return false
-  })
 }
 
 export function useWorkspace(token: string, onInvalid: (message: string) => void) {
@@ -93,9 +92,10 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
   const [streamEpoch, setStreamEpoch] = useState(0)
   const [interactions, setInteractions] = useState<PendingInteraction[]>([])
   const [banner, setBanner] = useState<string | null>(null)
-  const [pendingByAgent, setPendingByAgent] = useState<Record<string, string[]>>({})
-  const [draftPending, setDraftPending] = useState<string[]>([])
+  const [pendingByAgent, setPendingByAgent] = useState<Record<string, PendingMessage[]>>({})
+  const [draftPending, setDraftPending] = useState<PendingMessage[]>([])
   const [sending, setSending] = useState(false)
+  const sendingRef = useRef(false)
   const [inviting, setInviting] = useState<string | null>(null)
   const [selfActorId, setSelfActorId] = useState<string | undefined>()
   const inviteAbort = useRef<AbortController | null>(null)
@@ -363,55 +363,68 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
     }
   }
 
-  function pushPending(agentKey: string, text: string) {
+  function pushPending(agentKey: string, text: string, attachments: PendingAttachment[] = []): string {
+    const entry: PendingMessage = { id: crypto.randomUUID(), text, attachments }
     if (agentKey === 'draft') {
-      setDraftPending((prev) => [...prev, text])
-      return
+      setDraftPending((prev) => [...prev, entry])
+      return entry.id
     }
-    setPendingByAgent((prev) => ({ ...prev, [agentKey]: [...(prev[agentKey] ?? []), text] }))
+    setPendingByAgent((prev) => ({ ...prev, [agentKey]: [...(prev[agentKey] ?? []), entry] }))
+    return entry.id
   }
 
-  function dropPending(agentKey: string, text: string) {
+  function dropPending(agentKey: string, id: string) {
     if (agentKey === 'draft') {
-      setDraftPending((prev) => {
-        const next = [...prev]
-        const index = next.lastIndexOf(text)
-        if (index >= 0) next.splice(index, 1)
-        return next
-      })
+      setDraftPending((prev) => prev.filter((entry) => entry.id !== id))
       return
     }
-    setPendingByAgent((prev) => {
-      const list = [...(prev[agentKey] ?? [])]
-      const index = list.lastIndexOf(text)
-      if (index >= 0) list.splice(index, 1)
-      return { ...prev, [agentKey]: list }
-    })
+    setPendingByAgent((prev) => ({
+      ...prev,
+      [agentKey]: (prev[agentKey] ?? []).filter((entry) => entry.id !== id),
+    }))
   }
 
-  async function send(text: string) {
+  async function send(text: string, files: File[] = []) {
     const trimmed = text.trim()
-    if (!trimmed || !account || sending) return
+    if ((!trimmed && files.length === 0) || !account || sendingRef.current) return
     const current = selectedId ? roster[selectedId] : undefined
     if (current?.archived) return
+    sendingRef.current = true
     setSending(true)
     setBanner(null)
     const pendingKey = selectedId ?? 'draft'
-    pushPending(pendingKey, trimmed)
+    const pendingId = pushPending(
+      pendingKey,
+      trimmed,
+      files.map((file) => ({ name: file.name.trim() || '文件' })),
+    )
     try {
+      const attachments = await readOutgoingFiles(files)
       if (!selectedId) {
-        const created = await launchConversation(client, scopeOf(account), trimmed)
+        const created = await launchConversation(client, scopeOf(account), trimmed, undefined, attachments)
         merge([created])
-        dropPending('draft', trimmed)
-        pushPending(created.id, trimmed)
+        dropPending('draft', pendingId)
+        pushPending(
+          created.id,
+          trimmed,
+          attachments.map((file) => ({ name: file.filename })),
+        )
         setSelectedId(created.id)
       } else {
-        await sendMessage(client, scopeOf(account), selectedId, trimmed)
+        await sendMessage(client, scopeOf(account), selectedId, trimmed, attachments)
       }
     } catch (error) {
-      dropPending(pendingKey, trimmed)
+      if (error instanceof LaunchDeliveryError) {
+        merge([error.agent])
+        dropPending('draft', pendingId)
+        setSelectedId(error.agent.id)
+      } else {
+        dropPending(pendingKey, pendingId)
+      }
       setBanner(explain(error))
+      throw error
     } finally {
+      sendingRef.current = false
       setSending(false)
     }
   }
@@ -507,9 +520,7 @@ export function useWorkspace(token: string, onInvalid: (message: string) => void
         .filter((agent) => agent.parentId === rootId && !agent.archived)
         .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     : []
-  const pending = selectedId
-    ? unmatchedPending(timeline, pendingByAgent[selectedId] ?? [])
-    : draftPending
+  const pending = selectedId ? visiblePending(timeline, pendingByAgent[selectedId] ?? []) : draftPending
 
   return {
     account,

@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, FileText } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
 
 import { ArtifactCard } from '@/components/artifact-card'
@@ -7,6 +7,7 @@ import { messageSource, type ActorIndex } from '@/omnara/actors'
 import { noticeChrome, type NoticeAgents } from '@/omnara/notices'
 import type { AgentScope } from '@/omnara/agents'
 import type { StepBotClient } from '@/omnara/client'
+import type { PendingMessage } from '@/omnara/attachments'
 import { parseSpawnMessage, type TimelineDraft, type TimelineItem } from '@/omnara'
 import type { TimelineActivity } from '@/omnara/timeline'
 import { useActorIndex } from '@/state/use-actor-index'
@@ -159,7 +160,7 @@ export function Transcript({
 }: {
   items: TimelineItem[]
   draft: TimelineDraft | null
-  pending: string[]
+  pending: PendingMessage[]
   loading: boolean
   error: string | null
   onRetry: () => void
@@ -282,12 +283,12 @@ export function Transcript({
           }
           const mine = item.role === 'user'
           return (
-            <div key={item.id}>
+            <div key={item.id} className={mine ? 'ml-auto flex w-full max-w-[85%] flex-col gap-2' : 'w-full min-w-0'}>
               {item.text ? (
                 <div
                   className={
                     mine
-                      ? 'ml-auto max-w-[85%] rounded-[22px] bg-[#f2f2f4] px-4 py-3 text-sm leading-6 text-neutral-900'
+                      ? 'rounded-[22px] bg-[#f2f2f4] px-4 py-3 text-sm leading-6 text-neutral-900'
                       : 'w-full min-w-0 text-neutral-900'
                   }
                 >
@@ -304,11 +305,21 @@ export function Transcript({
             <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse bg-primary align-middle" />
           </div>
         ) : null}
-        {pending.map((text, index) => {
-          const spawn = parseSpawnMessage(text)
+        {pending.map((entry) => {
+          const spawn = entry.attachments.length === 0 ? parseSpawnMessage(entry.text) : null
           return (
-            <div key={`${index}-${text.slice(0, 12)}`} className="ml-auto max-w-[85%] rounded-[22px] bg-[#f2f2f4] px-4 py-3 text-sm leading-6 text-neutral-500">
-              {spawn ? `请了一位小助手：${spawn.name}` : text}
+            <div key={entry.id} className="ml-auto max-w-[85%] rounded-[22px] bg-[#f2f2f4] px-4 py-3 text-sm leading-6 text-neutral-500">
+              {entry.attachments.length > 0 ? (
+                <ul className={entry.text ? 'mb-2 space-y-1' : 'space-y-1'}>
+                  {entry.attachments.map((file, index) => (
+                    <li key={`${entry.id}-${index}`} data-pending-file={file.name} className="flex items-center gap-1.5 text-xs text-neutral-600">
+                      <FileText className="size-3.5 shrink-0 text-neutral-400" aria-hidden="true" />
+                      <span className="truncate">{file.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {spawn ? `请了一位小助手：${spawn.name}` : entry.text ? <p className="whitespace-pre-wrap">{entry.text}</p> : null}
             </div>
           )
         })}

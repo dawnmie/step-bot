@@ -168,6 +168,38 @@ describe('subagent finish notice', () => {
     expect(html).not.toContain('ml-auto')
   })
 
+  it('shows a pending file name and the stored file on the user message', () => {
+    const html = renderToStaticMarkup(
+      <Transcript
+        items={[
+          {
+            kind: 'message',
+            id: 'with-file',
+            sequence: 1,
+            role: 'user',
+            text: '看一下',
+            actorId: 'actr_self',
+            artifacts: [artifactId],
+          },
+        ]}
+        draft={null}
+        pending={[{ id: 'pending-file', text: '', attachments: [{ name: '图表.png' }] }]}
+        loading={false}
+        error={null}
+        onRetry={() => undefined}
+        client={null}
+        scope={null}
+        agentId="agt_1"
+        userId="usr_me"
+        actorIndex={actors}
+      />,
+    )
+    expect(html).toContain('看一下')
+    expect(html).toContain(`data-artifact-id="${artifactId}"`)
+    expect(html).toContain('data-pending-file="图表.png"')
+    expect(html).not.toContain('sha256:')
+  })
+
   it('keeps the generic notice when the agent record is not ready', () => {
     const pending = renderNotice({})
     const failed = renderNotice({ [childId]: 'failed' })

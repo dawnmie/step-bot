@@ -1,7 +1,9 @@
 import { sdk, type Agent, type AgentActivityState } from '@omnara/sdk'
 
+import { messageContentBlocks, type OutgoingAttachment } from './attachments'
 import type { StepBotClient } from './client'
 import { conversationName, stepBotConfig } from './config'
+import { StepBotError, toStepBotError } from './errors'
 
 export interface AgentScope {
   orgId: string
@@ -91,22 +93,46 @@ export async function getAgentSummary(
   return mapAgent(response.data.agent)
 }
 
+/**
+ * The agent was created, but the first input (the one carrying files) did not land.
+ * Inline media is not accepted on createAgent; it goes out through createAgentInput.
+ */
+export class LaunchDeliveryError extends StepBotError {
+  readonly agent: AgentSummary
+
+  constructor(agent: AgentSummary, cause: unknown) {
+    const mapped = toStepBotError(cause)
+    super(mapped.code, `对话已经开始，但这份内容没能送出。${mapped.message}`, mapped.status)
+    this.name = 'LaunchDeliveryError'
+    this.agent = agent
+  }
+}
+
 export async function launchConversation(
   client: StepBotClient,
   scope: AgentScope,
   message: string,
   name?: string,
+  attachments: OutgoingAttachment[] = [],
 ): Promise<AgentSummary> {
+  const label = message.trim() || attachments[0]?.filename || ''
   const response = await sdk.createAgent({
     client,
     path: { orgID: scope.orgId, projectID: scope.projectId },
     body: {
       config_source: { source: stepBotConfig(), source_format: 'json' },
-      name: name?.trim() || conversationName(message),
-      message,
+      name: name?.trim() || conversationName(label),
+      ...(attachments.length === 0 ? { message } : {}),
     },
   })
-  return mapAgent(response.data.agent)
+  const summary = mapAgent(response.data.agent)
+  if (attachments.length === 0) return summary
+  try {
+    await sendMessage(client, scope, summary.id, message, attachments)
+  } catch (error) {
+    throw new LaunchDeliveryError(summary, error)
+  }
+  return summary
 }
 
 export async function sendMessage(
@@ -114,13 +140,14 @@ export async function sendMessage(
   scope: AgentScope,
   agentId: string,
   text: string,
+  attachments: OutgoingAttachment[] = [],
 ): Promise<void> {
+  const content_blocks = messageContentBlocks(text, attachments)
+  if (content_blocks.length === 0) return
   await sdk.createAgentInput({
     client,
     path: { orgID: scope.orgId, projectID: scope.projectId, agentID: agentId },
-    body: {
-      content_blocks: [{ type: 'text', text }],
-    },
+    body: { content_blocks },
   })
 }
 
