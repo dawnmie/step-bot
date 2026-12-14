@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 
+import { IconButton } from '@/components/icon-button'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -48,15 +49,10 @@ export function SettingsScreen({
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-[440px] flex-col bg-white">
-      <header className="flex items-center gap-2 px-3 pt-4">
-        <button
-          type="button"
-          className="flex size-11 items-center justify-center rounded-full border border-neutral-200"
-          onClick={onBack}
-          aria-label="返回"
-        >
-          <ChevronLeft className="size-5" />
-        </button>
+      <header className="flex items-center gap-2 px-3 pt-[max(1rem,env(safe-area-inset-top))]">
+        <IconButton onClick={onBack} aria-label="返回">
+          <ChevronLeft className="size-5" strokeWidth={2} />
+        </IconButton>
         <h1 className="text-[17px] font-medium">我的</h1>
       </header>
       <div className="flex-1 overflow-y-auto px-5 pt-8 pb-8">
