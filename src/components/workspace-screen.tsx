@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 
+import { IconButton } from '@/components/icon-button'
 import { Button } from '@/components/ui/button'
 import { Composer } from '@/components/composer'
 import { CreateAgentScreen } from '@/components/create-agent-screen'
@@ -65,10 +66,8 @@ export function WorkspaceScreen({
     const title = selected.parentId ? selected.name : 'Step Bot'
     return (
       <div className="mx-auto flex h-dvh w-full max-w-[440px] flex-col bg-white">
-        <header className="flex items-center gap-2 px-3 pt-3 pb-2">
-          <button
-            type="button"
-            className="flex size-11 items-center justify-center rounded-full border border-neutral-200"
+        <header className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+          <IconButton
             onClick={() => {
               setConfirmEnd(false)
               workspace.select(null)
@@ -76,8 +75,8 @@ export function WorkspaceScreen({
             }}
             aria-label="返回"
           >
-            <ChevronLeft className="size-5" />
-          </button>
+            <ChevronLeft className="size-5" strokeWidth={2} />
+          </IconButton>
           {selected.parentId ? (
             <FaceTile color={faceColor(selected.id)} className="size-10 rounded-2xl" />
           ) : (
@@ -192,15 +191,10 @@ export function WorkspaceScreen({
   if (pane === 'draft') {
     return (
       <div className="mx-auto flex h-dvh w-full max-w-[440px] flex-col bg-white">
-        <header className="flex items-center gap-2 px-3 pt-3">
-          <button
-            type="button"
-            className="flex size-11 items-center justify-center rounded-full border border-neutral-200"
-            onClick={() => setPane('home')}
-            aria-label="返回"
-          >
-            <ChevronLeft className="size-5" />
-          </button>
+        <header className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <IconButton onClick={() => setPane('home')} aria-label="返回">
+            <ChevronLeft className="size-5" strokeWidth={2} />
+          </IconButton>
           <StepMascot className="size-10" />
           <h1 className="text-[16px] font-medium">Step Bot</h1>
         </header>
@@ -245,6 +239,7 @@ export function WorkspaceScreen({
         onOpen={(id) => workspace.select(id)}
         onCreate={() => setPane('create')}
         onSettings={() => setPane('settings')}
+        onArchive={(id) => void workspace.archive(id)}
       />
     </div>
   )
@@ -259,6 +254,7 @@ function toRow(agent: AgentSummary): HomeRow {
     time: formatClock(agent.updatedAt),
     preview,
     color: faceColor(agent.id),
+    companion: Boolean(agent.parentId),
   }
 }
 
