@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { MoreHorizontal, Plus, Search } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 
 import { AgentSheet } from '@/components/agent-sheet'
 import { IconButton } from '@/components/icon-button'
@@ -78,7 +78,7 @@ export function HomeScreen({
       </div>
 
       <div className="bg-white px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <label className="flex h-12 items-center gap-2 rounded-full bg-[#f3f3f5] px-4 shadow-[inset_0_1px_2px_rgba(28,24,20,0.06)]">
+        <label className="flex h-12 items-center gap-2 rounded-full bg-[#f3f3f5] px-4">
           <Search className="size-4 text-neutral-400" strokeWidth={2} />
           <input
             value={query}
@@ -140,61 +140,48 @@ function AgentRow({ row, onOpen, onMenu }: { row: HomeRow; onOpen: () => void; o
   }
 
   return (
-    <div className="flex items-start gap-1">
-      <button
-        type="button"
-        data-agent-row={row.id}
-        data-holding={holding ? 'true' : 'false'}
-        className="-mx-1.5 flex min-w-0 flex-1 touch-manipulation items-start gap-3.5 rounded-2xl px-1.5 py-2 text-left transition-colors select-none hover:bg-neutral-50 active:bg-neutral-100 data-[holding=true]:bg-neutral-100"
-        style={{ WebkitTouchCallout: 'none' }}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return
+    <button
+      type="button"
+      data-agent-row={row.id}
+      data-holding={holding ? 'true' : 'false'}
+      className="-mx-1.5 flex w-full min-w-0 touch-manipulation items-start gap-3.5 rounded-2xl px-1.5 py-2 text-left transition-colors select-none hover:bg-neutral-50 active:bg-neutral-100 data-[holding=true]:bg-neutral-100"
+      style={{ WebkitTouchCallout: 'none' }}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        suppressClick.current = false
+        origin.current = { x: event.clientX, y: event.clientY }
+        setHolding(true)
+        timer.current = window.setTimeout(openMenu, LONG_PRESS_MS)
+      }}
+      onPointerMove={(event) => {
+        if (!origin.current) return
+        const dx = event.clientX - origin.current.x
+        const dy = event.clientY - origin.current.y
+        if (dx * dx + dy * dy > MOVE_CANCEL_PX * MOVE_CANCEL_PX) clearHold()
+      }}
+      onPointerUp={clearHold}
+      onPointerCancel={clearHold}
+      onPointerLeave={clearHold}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        openMenu()
+      }}
+      onClick={() => {
+        if (suppressClick.current) {
           suppressClick.current = false
-          origin.current = { x: event.clientX, y: event.clientY }
-          setHolding(true)
-          timer.current = window.setTimeout(openMenu, LONG_PRESS_MS)
-        }}
-        onPointerMove={(event) => {
-          if (!origin.current) return
-          const dx = event.clientX - origin.current.x
-          const dy = event.clientY - origin.current.y
-          if (dx * dx + dy * dy > MOVE_CANCEL_PX * MOVE_CANCEL_PX) clearHold()
-        }}
-        onPointerUp={clearHold}
-        onPointerCancel={clearHold}
-        onPointerLeave={clearHold}
-        onContextMenu={(event) => {
-          event.preventDefault()
-          openMenu()
-        }}
-        onClick={() => {
-          if (suppressClick.current) {
-            suppressClick.current = false
-            return
-          }
-          onOpen()
-        }}
-      >
-        <FaceTile color={row.color} />
-        <span className="min-w-0 flex-1 pt-0.5">
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="truncate text-[16px] font-medium">{row.name}</span>
-            <span className="shrink-0 text-[12px] text-neutral-400">{row.time}</span>
-          </span>
-          <span className="mt-1 block truncate text-[14px] text-neutral-400">{row.preview}</span>
+          return
+        }
+        onOpen()
+      }}
+    >
+      <FaceTile color={row.color} />
+      <span className="min-w-0 flex-1 pt-0.5">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="truncate text-[16px] font-medium">{row.name}</span>
+          <span className="shrink-0 text-[12px] text-neutral-400">{row.time}</span>
         </span>
-      </button>
-      <IconButton
-        className="mt-2 size-9 text-neutral-400"
-        aria-label={`修改「${row.name}」`}
-        onClick={onMenu}
-        onContextMenu={(event) => {
-          event.preventDefault()
-          onMenu()
-        }}
-      >
-        <MoreHorizontal className="size-[18px]" strokeWidth={2} />
-      </IconButton>
-    </div>
+        <span className="mt-1 block truncate text-[14px] text-neutral-400">{row.preview}</span>
+      </span>
+    </button>
   )
 }

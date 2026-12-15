@@ -91,7 +91,7 @@ export function AgentSheet({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="agent-sheet relative z-10 w-full max-w-[440px] rounded-t-[28px] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-16px_40px_-20px_rgba(28,24,20,0.45)] outline-none"
+        className="agent-sheet relative z-10 w-full max-w-[440px] rounded-t-[28px] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none"
       >
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-neutral-200" />
         <div className="flex items-center gap-3.5">

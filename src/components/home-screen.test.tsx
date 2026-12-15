@@ -63,6 +63,15 @@ function pointer(type: string, x: number, y: number) {
   return new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1 })
 }
 
+async function openMenu(container: HTMLElement) {
+  const button = rowButton(container)
+  const menuEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+  await act(async () => {
+    button.dispatchEvent(menuEvent)
+  })
+  return menuEvent
+}
+
 describe('agent menu', () => {
   it('opens the chat on a short tap and leaves the menu closed', async () => {
     vi.useFakeTimers()
@@ -118,14 +127,11 @@ describe('agent menu', () => {
     expect(onOpen).toHaveBeenCalledWith('agt_1')
   })
 
-  it('opens the same menu from a right-click or the overflow button', async () => {
+  it('opens the same menu from a right-click and has no overflow button', async () => {
     const onOpen = vi.fn()
     const container = await mount(onOpen)
-    const button = rowButton(container)
-    const menuEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
-    await act(async () => {
-      button.dispatchEvent(menuEvent)
-    })
+    expect(container.querySelector('[aria-label="修改「写作助手」"]')).toBeNull()
+    const menuEvent = await openMenu(container)
     expect(menuEvent.defaultPrevented).toBe(true)
     expect(container.querySelector('[role="dialog"]')).not.toBeNull()
     const close = container.querySelector('[aria-label="关闭"]')
@@ -134,13 +140,6 @@ describe('agent menu', () => {
       close.click()
     })
     expect(container.querySelector('[role="dialog"]')).toBeNull()
-
-    const overflow = container.querySelector('[aria-label="修改「写作助手」"]')
-    if (!(overflow instanceof HTMLButtonElement)) throw new Error('missing overflow')
-    await act(async () => {
-      overflow.click()
-    })
-    expect(container.querySelector('[role="dialog"]')).not.toBeNull()
     expect(onOpen).not.toHaveBeenCalled()
   })
 
@@ -148,11 +147,7 @@ describe('agent menu', () => {
     const onOpen = vi.fn()
     const onArchive = vi.fn()
     const container = await mount(onOpen, onArchive)
-    const overflow = container.querySelector('[aria-label="修改「写作助手」"]')
-    if (!(overflow instanceof HTMLButtonElement)) throw new Error('missing overflow')
-    await act(async () => {
-      overflow.click()
-    })
+    await openMenu(container)
     await act(async () => {
       buttonByText(container, '结束这位小助手').click()
     })
@@ -175,11 +170,7 @@ describe('agent menu', () => {
   it('opens the chat from the menu', async () => {
     const onOpen = vi.fn()
     const container = await mount(onOpen)
-    const overflow = container.querySelector('[aria-label="修改「写作助手」"]')
-    if (!(overflow instanceof HTMLButtonElement)) throw new Error('missing overflow')
-    await act(async () => {
-      overflow.click()
-    })
+    await openMenu(container)
     await act(async () => {
       buttonByText(container, '打开').click()
     })
@@ -204,11 +195,7 @@ describe('agent menu', () => {
         />,
       )
     })
-    const overflow = container.querySelector('[aria-label="修改「写作助手」"]')
-    if (!(overflow instanceof HTMLButtonElement)) throw new Error('missing overflow')
-    await act(async () => {
-      overflow.click()
-    })
+    await openMenu(container)
     expect(container.textContent).toContain('结束这场对话')
   })
 })
