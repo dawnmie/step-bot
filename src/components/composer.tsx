@@ -218,7 +218,7 @@ export function Composer({
       <div className="flex items-center gap-2 px-1 pb-1">
         <button
           type="button"
-          className="raised-icon size-9 text-neutral-500"
+          className="flex size-9 items-center justify-center rounded-full text-neutral-500 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-800/35 disabled:opacity-40"
           aria-label="添加文件"
           disabled={locked}
           onClick={() => inputRef.current?.click()}
